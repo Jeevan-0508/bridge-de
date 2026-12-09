@@ -3,7 +3,7 @@
 Audit date: 2026-12-09  
 Scope: V2 responsive PWA core and the separately documented extension/Windows boundaries.
 
-This audit uses the repository at commit `03fa4ff`, the public deployment at [jeevan-0508.github.io/bridge-de](https://jeevan-0508.github.io/bridge-de/), commands actually run in this workspace, and direct browser observations. A separate file named “V2 directive” was not present in the repository; the supplied working agreement and current release boundary are therefore the governing scope.
+This audit began from repository commit `03fa4ff` and was followed by the V2 implementation commit `17be19d` plus cache-fix commit `02b846d`. It uses the public deployment at [jeevan-0508.github.io/bridge-de](https://jeevan-0508.github.io/bridge-de/), commands actually run in this workspace, and direct browser observations. A separate file named “V2 directive” was not present in the repository; the supplied working agreement and current release boundary are therefore the governing scope.
 
 ## Status legend
 

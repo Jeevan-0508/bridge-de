@@ -9,7 +9,7 @@ Evidence date: 2026-12-09. This file records only checks that actually ran or ob
 | `pnpm check` | **Passed** | `pnpm typecheck`, recursive tests, and production build completed with exit code 0. Core: 1 file / 7 tests passed. Web capability tests: 2 passed. Extension: 1 test passed. Web and extension production builds completed. |
 | `pnpm audit --audit-level high` | **Passed** | Output: `No known vulnerabilities found`. |
 | Hosted CI quality workflow | **Not directly verified** | `.github/workflows/quality.yml` is present, but no hosted quality run was observed in this audit. |
-| GitHub Pages deployment | **Repository-recorded / live endpoint verified** | `IMPLEMENTATION_STATUS.md` records Pages run `48387384761` passed. Direct request to the public URL returned HTTP 200 during this audit. |
+| GitHub Pages deployment | **Verified** | Pages run `48396080599` passed for commit `02b846d`; direct request returned HTTP 200 and the public bundle included the capability boundary and `bridge-de-v2` service-worker cache. |
 | Tauri shell build | **Blocked after source validation** | `tauri build --no-bundle` validated config, built the web frontend, and reached Rust linking; the final failure was `LNK1181: cannot open input file 'dbghelp.lib'` from the Windows SDK environment. |
 
 ## Public deployment observations
