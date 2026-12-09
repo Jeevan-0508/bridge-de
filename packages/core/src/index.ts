@@ -43,6 +43,20 @@ export type ExplanationResult = {
   mode: "offline-rules";
 };
 
+export type CapabilityKind = "translation" | "ocr";
+export type CapabilitySource = "local" | "provider";
+export type CapabilityState = "available" | "not-configured" | "offline" | "error";
+export type CapabilityStatus = { kind: CapabilityKind; source: CapabilitySource; state: CapabilityState; label: string; detail: string };
+export type CapabilityFailure = { ok: false; status: CapabilityStatus; message: string };
+export type CapabilityResult<T> = { ok: true; value: T } | CapabilityFailure;
+export type TranslationRequest = { text: string; sourceLanguage: string; targetLanguage: string };
+export type TranslationResult = { sourceText: string; translatedText: string; source: CapabilitySource };
+export type OcrRequest = { image: Blob; fileName?: string; mimeType?: string };
+export type OcrResult = { text: string; source: CapabilitySource; fileName?: string };
+export type TranslationCapability = { kind: "translation"; status: CapabilityStatus; translate(request: TranslationRequest): Promise<CapabilityResult<TranslationResult>> };
+export type OcrCapability = { kind: "ocr"; status: CapabilityStatus; extractText(request: OcrRequest): Promise<CapabilityResult<OcrResult>> };
+export type CapabilityBoundary = { translation: TranslationCapability | null; ocr: OcrCapability | null };
+
 export type ChecklistItem = {
   id: string;
   title: string;
@@ -96,6 +110,15 @@ export function translateKnownTerms(text: string): string {
     result = result.replace(new RegExp(`\\b${de}\\b`, "gi"), en);
   }
   return result;
+}
+
+export function getUnconfiguredCapabilityStatus(kind: CapabilityKind): CapabilityStatus {
+  return { kind, source: "provider", state: "not-configured", label: kind === "translation" ? "Translation provider" : "Image OCR", detail: "No provider is configured. Nothing will be uploaded or processed remotely." };
+}
+export function getCapabilityStatus(boundary: CapabilityBoundary, kind: CapabilityKind): CapabilityStatus { return boundary[kind]?.status ?? getUnconfiguredCapabilityStatus(kind); }
+export function createLocalGlossaryTranslationCapability(): TranslationCapability {
+  const status: CapabilityStatus = { kind: "translation", source: "local", state: "available", label: "Local term glossary", detail: "Available offline for known German terms; it is not a full provider translation." };
+  return { kind: "translation", status, async translate(request) { const sourceText = request.text.trim(); if (!sourceText) return { ok: false, status: { ...status, state: "error" }, message: "Enter text before requesting translation." }; return { ok: true, value: { sourceText, translatedText: translateKnownTerms(sourceText), source: "local" } }; } };
 }
 
 export function analyseGermanText(text: string): ExplanationResult {

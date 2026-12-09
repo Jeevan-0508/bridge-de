@@ -4,7 +4,7 @@ BRIDGE DE is a local-first PWA that helps international residents understand Ger
 
 **Verified live application:** [jeevan-0508.github.io/bridge-de](https://jeevan-0508.github.io/bridge-de/)
 
-> This repository is an honest implementation milestone. The PWA core is implemented and deployed. Native Windows capture, OCR, live service integrations, and store publication are not claimed until verified.
+> This repository is an honest implementation milestone. The PWA core is implemented and deployed, and a real Tauri 2 native shell now exists. Native capture, OCR, live service integrations, and store publication are not claimed until verified.
 
 ## What works now
 
@@ -14,10 +14,12 @@ BRIDGE DE is a local-first PWA that helps international residents understand Ger
 - Source-backed Germany guidance for registration, residence orientation, integration, employment, transport, housing, healthcare, tax, education, everyday life, driving, family, and emergencies.
 - Private local checklist with export and deletion.
 - Minimal Chrome/Edge Manifest V3 extension boundary for selected text.
+- Tauri 2 desktop shell with a native always-on-top window; the Windows SDK linker currently blocks a verified executable.
+- Explicit capability status for local terminology signals versus unconfigured OCR/remote providers.
 
 ## Honest limitations
 
-This release is not a legal, medical, tax, or immigration adviser. It does not submit forms, make payments, monitor screens, provide live train data, process image OCR, expose remote AI, or provide a native Windows overlay. The extension is an unpacked developer-mode boundary; Chrome Web Store and Edge Store publication are not claimed.
+This release is not a legal, medical, tax, or immigration adviser. It does not submit forms, make payments, monitor screens, provide live train data, process image OCR, or expose remote AI. The native shell source exists, but its build is blocked by the missing Windows SDK import library (`dbghelp.lib`); capture/OCR/tray/shortcuts and installer output are not claimed. The extension is an unpacked developer-mode boundary; Chrome Web Store and Edge Store publication are not claimed.
 
 ## Run locally
 
@@ -33,11 +35,19 @@ pnpm check
 pnpm package:extension
 ```
 
+For the native shell, use a Windows developer environment with Rust MSVC,
+WebView2, C++ Build Tools, and the Windows SDK:
+
+```powershell
+pnpm --filter @bridge/desktop build
+pnpm --filter @bridge/desktop bundle
+```
+
 The extension output is `apps/extension/dist/`; load it as an unpacked extension in Chrome or Edge for manual testing. The committed `pnpm-lock.yaml` keeps installs reproducible.
 
 ## Architecture and governance
 
-Read [ARCHITECTURE.md](ARCHITECTURE.md), [RESEARCH.md](RESEARCH.md), [SECURITY.md](SECURITY.md), [PRIVACY.md](PRIVACY.md), and [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) before extending the product. Official sources are linked in the knowledge registry and must be rechecked before high-impact production use.
+Read [ARCHITECTURE.md](ARCHITECTURE.md), [RESEARCH.md](RESEARCH.md), [SECURITY.md](SECURITY.md), [PRIVACY.md](PRIVACY.md), [REALITY_AUDIT.md](REALITY_AUDIT.md), [REQUIREMENTS_TRACEABILITY.md](REQUIREMENTS_TRACEABILITY.md), [TEST_EVIDENCE.md](TEST_EVIDENCE.md), and [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) before extending the product. Official sources are linked in the knowledge registry and must be rechecked before high-impact production use.
 
 ## License
 

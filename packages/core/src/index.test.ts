@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyseGermanText, isStale } from "./index";
+import { analyseGermanText, createLocalGlossaryTranslationCapability, getUnconfiguredCapabilityStatus, isStale } from "./index";
 
 describe("offline German analysis", () => {
   it("preserves source text, amounts, deadlines, and modality", () => {
@@ -32,5 +32,18 @@ describe("knowledge freshness", () => {
   it("flags entries older than their freshness window", () => {
     expect(isStale({ verifiedAt: "2026-01-01", freshnessDays: 30 }, new Date("2026-02-15"))).toBe(true);
     expect(isStale({ verifiedAt: "2026-12-01", freshnessDays: 30 }, new Date("2026-12-09"))).toBe(false);
+  });
+});
+
+describe("capability boundaries", () => {
+  it("keeps local glossary translation explicit and provider-free", async () => {
+    const capability = createLocalGlossaryTranslationCapability();
+    const result = await capability.translate({ text: "Die Frist ist kurz.", sourceLanguage: "de", targetLanguage: "en" });
+    expect(capability.status.source).toBe("local");
+    expect(result.ok && result.value.translatedText).toContain("deadline");
+  });
+
+  it("reports OCR as unconfigured until a provider is wired", () => {
+    expect(getUnconfiguredCapabilityStatus("ocr")).toMatchObject({ state: "not-configured", source: "provider" });
   });
 });

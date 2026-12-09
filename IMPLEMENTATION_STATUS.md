@@ -10,8 +10,8 @@
 | Personal checklist | Implemented | localStorage, export, deletion |
 | English/German shell labels | Implemented partial | Main navigation and home labels; not full content translation |
 | Browser extension | Minimal boundary implemented | `pnpm package:extension`; store publication not claimed |
-| Windows assistant | Planned boundary | No Tauri project or native tests yet |
-| OCR | Not implemented | Image selection is intentionally labelled unsupported |
+| Windows assistant | Partial source boundary | Tauri 2 shell with always-on-top configuration exists; build currently blocked by missing Windows SDK linker input `dbghelp.lib`, with no capture/OCR/tray/shortcut/installer evidence |
+| OCR | Not configured | Shared capability boundary labels image OCR as unavailable; no engine, language pack, fixture suite, or native adapter is verified |
 | Live transport/weather/jobs | Not implemented | Official links only; no unverified APIs |
 | CI/CD | Configured | Quality, Pages, and extension workflows are present; hosted GitHub runs are not yet observed |
 | Dependency audit | Passed locally | `pnpm audit --audit-level high` reported no known vulnerabilities on 2026-12-09 |

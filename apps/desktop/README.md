@@ -1,13 +1,28 @@
-# BRIDGE DE Windows desktop boundary
+# BRIDGE DE Windows desktop shell
 
-The native Windows floating assistant is intentionally separated from the PWA. This directory is reserved for a Tauri 2 application and does not claim that a web overlay is a native implementation.
+This directory contains the first real Tauri 2 Windows shell. It packages the
+same local-first web UI in a native, movable, always-on-top window. The shell is
+deliberately narrow: no screen capture, OCR, tray, global shortcut, or remote
+provider is claimed until each native boundary has its own consent and smoke
+test.
 
-Planned verified capabilities:
+## Local verification
 
-- always-on-top, movable, resizable window;
-- tray and global shortcut integration;
-- user-initiated region/window capture;
-- local OCR adapter, clipboard actions, and optional speech;
-- Windows credential storage and explicit redaction preview.
+Prerequisites on Windows:
 
-Required verification environment: Windows with WebView2, Microsoft C++ Build Tools, Rust, and a real multi-monitor/DPI test setup. Until that environment is exercised, this capability remains `planned` in the release matrix.
+- Rust MSVC toolchain;
+- Microsoft C++ Build Tools;
+- WebView2 runtime;
+- Node.js and pnpm.
+
+Commands from the repository root:
+
+```powershell
+pnpm --filter @bridge/desktop build
+pnpm --filter @bridge/desktop bundle
+```
+
+`build` creates an unbundled native executable for smoke testing. `bundle`
+creates the installer target when the local NSIS prerequisites are present.
+The current release still marks native capture/OCR as unavailable; this shell
+is not evidence that those capabilities are implemented.

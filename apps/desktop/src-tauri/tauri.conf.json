@@ -1,0 +1,38 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "BRIDGE DE",
+  "version": "0.1.0",
+  "identifier": "de.bridgede.desktop",
+  "build": {
+    "beforeDevCommand": "pnpm --filter @bridge/web dev -- --host 127.0.0.1 --port 1420",
+    "devUrl": "http://127.0.0.1:1420/bridge-de/",
+    "beforeBuildCommand": "pnpm --filter @bridge/web build",
+    "frontendDist": "../../web/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "BRIDGE DE — Germany, decoded",
+        "width": 1180,
+        "height": 820,
+        "minWidth": 760,
+        "minHeight": 600,
+        "resizable": true,
+        "alwaysOnTop": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}
