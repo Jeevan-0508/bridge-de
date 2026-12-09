@@ -2,7 +2,9 @@
 
 BRIDGE DE is a local-first PWA that helps international residents understand German information, find the responsible official source, and keep track of the next step.
 
-> This repository is an honest implementation milestone. The PWA core is implemented locally. Native Windows capture, OCR, live service integrations, public deployment, and store publication are not claimed until verified.
+**Verified live application:** [jeevan-0508.github.io/bridge-de](https://jeevan-0508.github.io/bridge-de/)
+
+> This repository is an honest implementation milestone. The PWA core is implemented and deployed. Native Windows capture, OCR, live service integrations, and store publication are not claimed until verified.
 
 ## What works now
 

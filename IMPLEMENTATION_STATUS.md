@@ -3,6 +3,7 @@
 | Capability | State | Evidence / limitation |
 |---|---|---|
 | PWA shell | Implemented | Vite React app under `apps/web` |
+| Public web deployment | Verified | https://jeevan-0508.github.io/bridge-de/ returns HTTP 200; Pages run `48387384761` passed |
 | Offline emergency screen | Implemented locally | Bundled content + service worker; browser offline smoke still required |
 | German text explanation | Implemented | Deterministic offline rules; not a general translation model |
 | Germany knowledge | Implemented initial set | 14 curated entries; not comprehensive municipal coverage |

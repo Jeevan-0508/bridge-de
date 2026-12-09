@@ -11,7 +11,7 @@
 - [x] Limitations are visible in the product and documentation.
 - [x] Clean-install verification from a lockfile.
 - [ ] Production browser E2E and offline test.
-- [ ] Public GitHub repository and Pages deployment (no remote configured locally).
+- [x] Public GitHub repository and Pages deployment: https://github.com/Jeevan-0508/bridge-de and https://jeevan-0508.github.io/bridge-de/.
 - [ ] Windows native build, installer, and physical smoke test.
 - [ ] OCR implementation and fixture suite.
 - [ ] Chrome/Edge extension smoke test and downloadable ZIP.
