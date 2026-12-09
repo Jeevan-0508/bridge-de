@@ -1,0 +1,11 @@
+{
+  "name": "BRIDGE DE — Germany, decoded",
+  "short_name": "BRIDGE DE",
+  "start_url": "/bridge-de/",
+  "scope": "/bridge-de/",
+  "display": "standalone",
+  "background_color": "#f5f7fa",
+  "theme_color": "#102a43",
+  "description": "A local-first guide for understanding German life.",
+  "icons": [{ "src": "/bridge-de/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "bridge-de",
+  "version": "0.1.0",
+  "private": true,
+  "description": "BRIDGE DE — Germany, decoded. A local-first PWA for understanding German life.",
+  "license": "MIT",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "dev": "pnpm --filter @bridge/web dev",
+    "build": "pnpm --filter @bridge/web build && pnpm --filter @bridge/extension build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint",
+    "package:extension": "pnpm --filter @bridge/extension build",
+    "check": "pnpm typecheck && pnpm test && pnpm build"
+  },
+  "engines": { "node": ">=20" }
+}

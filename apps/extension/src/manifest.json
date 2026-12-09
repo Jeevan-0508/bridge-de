@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "BRIDGE DE — Germany, decoded",
+  "version": "0.1.0",
+  "description": "User-triggered help understanding selected German webpage text.",
+  "permissions": ["activeTab", "scripting", "sidePanel"],
+  "host_permissions": [],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "Explain selected German text" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "content_scripts": []
+}
