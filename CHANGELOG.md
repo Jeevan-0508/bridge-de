@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — 2026-12-09
+## Unreleased — 2026-12-10
 
 ### Documentation
 
@@ -13,7 +13,12 @@
 
 - Added a real Tauri 2 desktop shell with an always-on-top native window and NSIS bundle configuration.
 - Added a shared capability boundary that labels local glossary signals as non-full translation and keeps OCR/provider states explicitly unconfigured.
-- The native build is currently blocked at Windows SDK linking (`dbghelp.lib`); no capture, OCR, tray, shortcut, installer, or store claim is made.
+- Added a reproducible Windows build script that discovers the installed MSVC and Windows SDK developer environment.
+- Verified the native executable and generated a real NSIS installer locally.
+- Verified the native window renders the BRIDGE DE WebView and can be resized and closed.
+- Added a manual, web-only assistant activation panel with explicit capture/OCR/translation availability states.
+- Prevented the web service worker from registering inside the Tauri origin, avoiding stale cached assets in the native shell.
+- Capture, OCR, tray, global shortcut, and remote provider functionality remain unimplemented and are not claimed.
 
 ### Evidence boundary
 

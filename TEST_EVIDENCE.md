@@ -1,16 +1,18 @@
 # Test evidence
 
-Evidence date: 2026-12-09. This file records only checks that actually ran or observations made directly against the deployed page.
+Evidence date: 2026-12-10. This file records only checks that actually ran or observations made directly against the deployed page or native executable.
 
 ## Repository checks
 
 | Check | Result | Recorded output / limitation |
 |---|---|---|
-| `pnpm check` | **Passed** | `pnpm typecheck`, recursive tests, and production build completed with exit code 0. Core: 1 file / 7 tests passed. Web capability tests: 2 passed. Extension: 1 test passed. Web and extension production builds completed. |
+| `pnpm check` | **Passed** | `pnpm typecheck`, recursive tests, and production build completed with exit code 0. Core: 1 file / 7 tests passed. Web capability tests: 4 passed. Extension: 1 test passed. Web and extension production builds completed. |
 | `pnpm audit --audit-level high` | **Passed** | Output: `No known vulnerabilities found`. |
 | Hosted CI quality workflow | **Not directly verified** | `.github/workflows/quality.yml` is present, but no hosted quality run was observed in this audit. |
 | GitHub Pages deployment | **Verified** | Pages run `48396080599` passed for commit `02b846d`; direct request returned HTTP 200 and the public bundle included the capability boundary and `bridge-de-v2` service-worker cache. |
-| Tauri shell build | **Blocked after source validation** | `tauri build --no-bundle` validated config, built the web frontend, and reached Rust linking; the final failure was `LNK1181: cannot open input file 'dbghelp.lib'` from the Windows SDK environment. |
+| Tauri shell build | **Passed** | `.\apps\desktop\build-windows.ps1` discovered MSVC and Windows SDK 10.0.26100.0, then built `bridge-de-desktop.exe` with exit code 0. |
+| Tauri NSIS bundle | **Passed** | `.\apps\desktop\build-windows.ps1 -Bundle` produced `BRIDGE DE_0.1.0_x64-setup.exe` (1.95 MiB). |
+| Native smoke test | **Passed** | Launched the built executable from a clean service-worker cache, observed the real `BRIDGE DE — Germany, decoded` window, rendered WebView content, manual assistant activation, successful native resize, and system close. |
 
 ## Public deployment observations
 
@@ -40,7 +42,17 @@ Observed interactions:
 - Fresh-browser persistence after closing/reopening a browser context.
 - Mobile/tablet/desktop viewport matrix, keyboard-only navigation, screen-reader pass, and automated accessibility scan.
 - Chrome/Edge selected-text extension smoke test and store publication.
-- Successful Tauri/native Windows build, installer, capture, OCR, tray, global shortcut, DPI, and multi-monitor tests. The shell source/config exists, but the Windows SDK linker prerequisite `dbghelp.lib` is still missing.
+- Capture, OCR, tray, global shortcut, DPI, and multi-monitor tests.
 - OCR fixtures, remote provider behavior, live transport/weather/jobs behavior, and outage handling.
 
 These are evidence gaps or explicit scope blockers, not passing tests.
+
+## Native artifact hashes
+
+```text
+bridge-de-desktop.exe
+SHA-256 4F4D8CCC1363EFD5D2B3B1E640E49C9F6CA4360948E8A63BEAE1209A48E93D30
+
+BRIDGE DE_0.1.0_x64-setup.exe
+SHA-256 6969F5B3B1DF776BD205B6D948DEB0E762392631CF9A3FA461427C4660FA3FDB
+```

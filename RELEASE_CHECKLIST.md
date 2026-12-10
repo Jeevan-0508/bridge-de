@@ -12,7 +12,7 @@
 - [x] Clean-install verification from a lockfile.
 - [ ] Production browser E2E and offline test.
 - [x] Public GitHub repository and Pages deployment: https://github.com/Jeevan-0508/bridge-de and https://jeevan-0508.github.io/bridge-de/.
-- [ ] Windows native build, installer, and physical smoke test. Tauri shell source exists; current build blocker is missing `dbghelp.lib` from the Windows SDK.
+- [x] Windows native build, NSIS installer, and physical smoke test. The executable rendered, resized, and closed on this Windows machine; hashes are recorded in `TEST_EVIDENCE.md`.
 - [ ] OCR implementation and fixture suite.
 - [ ] Chrome/Edge extension smoke test and downloadable ZIP.
 - [ ] Independent legal/privacy review for production claims.

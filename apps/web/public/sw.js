@@ -1,4 +1,4 @@
-const CACHE = "bridge-de-v2";
+const CACHE = "bridge-de-v3";
 const SHELL = ["/bridge-de/", "/bridge-de/index.html", "/bridge-de/manifest.webmanifest", "/bridge-de/icon.svg"];
 self.addEventListener("install", (event) => event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL))));
 self.addEventListener("activate", (event) => event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))).then(() => self.clients.claim())));

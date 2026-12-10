@@ -18,11 +18,13 @@ Prerequisites on Windows:
 Commands from the repository root:
 
 ```powershell
-pnpm --filter @bridge/desktop build
-pnpm --filter @bridge/desktop bundle
+.\apps\desktop\build-windows.ps1
+.\apps\desktop\build-windows.ps1 -Bundle
 ```
 
 `build` creates an unbundled native executable for smoke testing. `bundle`
 creates the installer target when the local NSIS prerequisites are present.
-The current release still marks native capture/OCR as unavailable; this shell
-is not evidence that those capabilities are implemented.
+See the repository-level `WINDOWS_BUILD_DIAGNOSIS.md` for the SDK/MSVC root
+cause and the exact environment used for the successful build. The current
+release still marks native capture/OCR and global shortcuts as unavailable;
+this shell is not evidence that those capabilities are implemented.

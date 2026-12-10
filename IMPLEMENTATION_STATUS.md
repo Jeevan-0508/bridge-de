@@ -1,4 +1,4 @@
-# Implementation status — 2026-12-09
+# Implementation status — 2026-12-10
 
 | Capability | State | Evidence / limitation |
 |---|---|---|
@@ -10,7 +10,8 @@
 | Personal checklist | Implemented | localStorage, export, deletion |
 | English/German shell labels | Implemented partial | Main navigation and home labels; not full content translation |
 | Browser extension | Minimal boundary implemented | `pnpm package:extension`; store publication not claimed |
-| Windows assistant | Partial source boundary | Tauri 2 shell with always-on-top configuration exists; build currently blocked by missing Windows SDK linker input `dbghelp.lib`, with no capture/OCR/tray/shortcut/installer evidence |
+| Windows assistant | Native shell verified | Tauri 2 shell built and launched; rendered native WebView, always-on-top config, resize, close, and NSIS installer verified. Capture/OCR/tray/global shortcut are not implemented. |
+| Assistant activation | Web-only boundary implemented | Manual “Text-only active” state is visible; no background monitoring or capture starts. |
 | OCR | Not configured | Shared capability boundary labels image OCR as unavailable; no engine, language pack, fixture suite, or native adapter is verified |
 | Live transport/weather/jobs | Not implemented | Official links only; no unverified APIs |
 | CI/CD | Configured | Quality, Pages, and extension workflows are present; hosted GitHub runs are not yet observed |
