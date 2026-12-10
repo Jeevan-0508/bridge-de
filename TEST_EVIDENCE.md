@@ -6,14 +6,15 @@ Evidence date: 2026-12-10. This file records only checks that actually ran or ob
 
 | Check | Result | Recorded output / limitation |
 |---|---|---|
-| `pnpm check` | **Passed** | `pnpm typecheck`, recursive tests, and production build completed with exit code 0. Core: 1 file / 7 tests passed. Web capability tests: 4 passed. Extension: 1 test passed. Web and extension production builds completed. |
+| `pnpm check` | **Passed** | Typecheck, recursive tests, and web/extension production builds completed with exit code 0. Core: 7 tests passed. Web: 8 tests passed across 3 files. Extension: 1 test passed. |
 | `pnpm audit --audit-level high` | **Passed** | Output: `No known vulnerabilities found`. |
-| Hosted CI quality workflow | **Not directly verified** | `.github/workflows/quality.yml` is present, but no hosted quality run was observed in this audit. |
+| Hosted CI quality workflow | **Not directly verified for V5** | `.github/workflows/quality.yml` is present; the last V4 hosted runs passed, but the current V5 commit still needs its own hosted run. |
 | GitHub Pages deployment | **Verified** | Pages run `48396080599` passed for commit `02b846d`; direct request returned HTTP 200 and the public bundle included the capability boundary and `bridge-de-v2` service-worker cache. |
 | Tauri shell build | **Passed** | `.\apps\desktop\build-windows.ps1` discovered MSVC and Windows SDK 10.0.26100.0, then built `bridge-de-desktop.exe` with exit code 0. |
-| Native capture/OCR compile gate | **Passed** | Native `capture_region` command compiled with `arboard`, asynchronous worker handoff, and the web build prepared local Tesseract.js worker/core plus `deu`/`eng` assets. A transient Snipping Tool overlay was reached; automated drag selection was not reliable, so no OCR fixture pass is claimed. |
-| Local Argos translation smoke | **Passed separately** | Explicit Argos runtime and `de→en`/`en→de` models were installed in an ignored local environment. A multi-paragraph German sample returned genuine English output with the 2-week deadline and fee preserved semantically. The installer does not bundle this runtime yet. |
-| Tauri NSIS bundle | **Passed** | `.\apps\desktop\build-windows.ps1 -Bundle` produced `BRIDGE DE_0.1.0_x64-setup.exe` (1.95 MiB). |
+| Native capture/OCR runtime chain | **Passed manually for one fixture** | In the built native Windows app, BRIDGE DE opened its transparent in-app selection overlay, captured a user-dragged Notepad region directly, returned an in-memory preview, and completed local OCR at 92% confidence. The original German remained editable/preserved. This is one synthetic fixture, not a 30-fixture or multi-monitor/DPI pass. |
+| Native four-tab handoff | **Passed manually** | The captured text reached Analyse and displayed TRANSLATE, EXPLAIN, ACTION, and SOURCES while preserving the original German. |
+| Native Argos translation | **Passed manually after warm-up** | The latest native build auto-discovered `.bridge-de-venv` without an environment variable and returned: `You must register within 2 weeks. The number is 12.50. Please bring your ID with you.` Model warm-up took roughly 30 seconds. The runtime/models are not bundled in the installer. |
+| Tauri NSIS bundle | **Passed** | `.\apps\desktop\build-windows.ps1 -Bundle` produced `BRIDGE DE_0.1.0_x64-setup.exe` (27.37 MiB). It is a local candidate only: Argos runtime/models are not bundled and clean-install verification is still open. |
 | Native smoke test | **Passed** | Launched the built executable from a clean service-worker cache, observed the real `BRIDGE DE — Germany, decoded` window, rendered WebView content, manual assistant activation, successful native resize, and system close. |
 
 ## Public deployment observations
@@ -44,17 +45,20 @@ Observed interactions:
 - Fresh-browser persistence after closing/reopening a browser context.
 - Mobile/tablet/desktop viewport matrix, keyboard-only navigation, screen-reader pass, and automated accessibility scan.
 - Chrome/Edge selected-text extension smoke test and store publication.
-- Successful capture selection, OCR fixtures, tray, global shortcut, DPI, and multi-monitor tests.
-- OCR fixtures, remote provider behavior, live transport/weather/jobs behavior, and outage handling.
+- 30-fixture OCR suite, tray/global shortcut, mixed-DPI, and multi-monitor tests.
+- Remote provider behavior, live transport/weather/jobs behavior, and outage handling.
 
 These are evidence gaps or explicit scope blockers, not passing tests.
 
 ## Native artifact hashes
 
 ```text
-bridge-de-desktop.exe (latest no-bundle build)
-SHA-256 410D2F0DE2BCDB6B5F3C1C03BB0AFB5A514466E8C4217B666D66C29FEDBBA447
+bridge-de-desktop.exe (V5 latest no-bundle build)
+SHA-256 923AD55CFEE13BE38A717C10C181FF3E2095D867F6EDC31D1821CE3D6D1620C0
 
-BRIDGE DE_0.1.0_x64-setup.exe
-SHA-256 9788E18D12AE83ACD21EEB8828DE44B52513BB0CD721533195186FA5BCD31D10
+BRIDGE DE_0.1.0_x64-setup.exe (V5 local candidate; not publicly released)
+SHA-256 CE0592B0116A24AEE8992D459D51EA5A990E69FCE5C235F0FA467C1F21941540
+
+bridge-de-extension-0.1.0.zip (V5 local package; unpacked MV3 boundary, not store-published)
+SHA-256 6EC7D504C8BEB14F080723F6D074FC76F23785FA7C090186230A362662AC9918
 ```

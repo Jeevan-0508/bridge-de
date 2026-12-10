@@ -1,8 +1,8 @@
 # Windows build verification
 
 This document defines the release/verification boundary for the Windows
-desktop shell. It is scaffolding only; it does not claim that a GUI check ran
-in CI.
+desktop shell. The checks below distinguish local manual evidence from the
+compile-only CI gate; CI still does not perform GUI automation.
 
 ## Automated CI gate
 
@@ -32,3 +32,17 @@ check against the CI artifact before release verification is complete:
 
 If any check fails, record the failure and keep the release gate open. Do not
 describe the workflow as GUI-tested or the Windows shell as release-verified.
+
+## Local V5 manual evidence
+
+- [x] Launch the current no-bundle executable and render the native window.
+- [x] Start `Capture region`, observe the transparent in-app overlay, drag a
+  region over a synthetic German fixture, and return to the assistant.
+- [x] Confirm a preview is shown and local OCR reports 92% confidence for the
+  captured fixture.
+- [x] Confirm the original German remains preserved and the four assistant
+  tabs render after Analyse.
+- [x] Confirm the local Argos provider returns English in the native shell;
+  first-run model warm-up was roughly 30 seconds.
+- [ ] Verify multi-monitor, mixed-DPI, tray/global shortcut, clean installer,
+  and 30-fixture OCR behavior.

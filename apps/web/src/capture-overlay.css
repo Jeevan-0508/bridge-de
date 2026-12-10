@@ -1,0 +1,4 @@
+html:has(.capture-overlay), body:has(.capture-overlay), body:has(.capture-overlay) #root { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent !important; }
+.capture-overlay { position: fixed; inset: 0; cursor: crosshair; background: rgba(15, 23, 42, .28); user-select: none; touch-action: none; }
+.capture-instructions { position: fixed; top: 24px; left: 50%; transform: translateX(-50%); padding: 10px 16px; border: 1px solid rgba(255,255,255,.55); border-radius: 999px; background: rgba(15,23,42,.86); color: white; font: 600 14px/1.2 system-ui, sans-serif; letter-spacing: .02em; pointer-events: none; }
+.capture-selection { position: fixed; border: 2px solid #f6c453; background: rgba(246,196,83,.12); box-shadow: 0 0 0 9999px rgba(15,23,42,.32); pointer-events: none; }

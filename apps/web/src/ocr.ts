@@ -22,13 +22,36 @@ async function getWorker() {
     ...getLocalOcrAssetPaths(),
     gzip: true,
     logger: () => undefined
+  }).catch((error) => {
+    workerPromise = null;
+    throw error;
   });
   return workerPromise;
 }
 
+function prepareForRecognition(image: ImageData | HTMLCanvasElement | HTMLImageElement): HTMLCanvasElement {
+  const source = document.createElement("canvas");
+  source.width = image instanceof ImageData ? image.width : image.width;
+  source.height = image instanceof ImageData ? image.height : image.height;
+  const sourceContext = source.getContext("2d");
+  if (!sourceContext) throw new Error("Could not prepare the local OCR canvas.");
+  if (image instanceof ImageData) sourceContext.putImageData(image, 0, 0);
+  else sourceContext.drawImage(image, 0, 0);
+
+  const scale = 2;
+  const prepared = document.createElement("canvas");
+  prepared.width = source.width * scale;
+  prepared.height = source.height * scale;
+  const context = prepared.getContext("2d");
+  if (!context) throw new Error("Could not prepare the local OCR canvas.");
+  context.imageSmoothingEnabled = false;
+  context.drawImage(source, 0, 0, prepared.width, prepared.height);
+  return prepared;
+}
+
 export async function recognizeGermanImage(image: ImageData | HTMLCanvasElement | HTMLImageElement): Promise<LocalOcrResult> {
   const worker = await getWorker();
-  const result = await worker.recognize(image);
+  const result = await worker.recognize(prepareForRecognition(image));
   return {
     text: result.data.text.trim(),
     confidence: result.data.confidence,

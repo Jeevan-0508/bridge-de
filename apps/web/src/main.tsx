@@ -8,12 +8,13 @@ import { createAssistantPresentation } from "./assistant-presentation";
 import { captureNativeRegion, isNativeWindowsShell } from "./nativeCapture";
 import { recognizeGermanFile, recognizeGermanImage } from "./ocr";
 import { translateGermanToEnglish } from "./translation";
+import { CaptureOverlay } from "./capture-overlay";
 import "./styles.css";
 import "./accessibility.css";
 import "./capabilities.css";
 import "./assistant-tabs.css";
 
-type Route = "home" | "understand" | "knowledge" | "checklist" | "emergency" | "settings";
+type Route = "home" | "understand" | "knowledge" | "checklist" | "emergency" | "settings" | "capture";
 type Lang = "en" | "de";
 const SAMPLE = "Sie müssen sich innerhalb von 2 Wochen bei der zuständigen Meldebehörde anmelden. Die Gebühr beträgt 12,50 €. Sie können den Termin online anfragen.";
 const initialChecklist: ChecklistItem[] = [
@@ -30,7 +31,7 @@ function readChecklist(): ChecklistItem[] {
 
 function getRoute(): Route {
   const value = window.location.hash.replace("#", "") as Route;
-  return ["home", "understand", "knowledge", "checklist", "emergency", "settings"].includes(value) ? value : "home";
+  return ["home", "understand", "knowledge", "checklist", "emergency", "settings", "capture"].includes(value) ? value : "home";
 }
 
 function useRoute() {
@@ -41,6 +42,10 @@ function useRoute() {
 
 function App() {
   const route = useRoute();
+  return route === "capture" ? <CaptureOverlay /> : <ShellApp route={route} />;
+}
+
+function ShellApp({ route }: { route: Route }) {
   const [lang, setLang] = useState<Lang>(() => (localStorage.getItem("bridge.lang") === "de" ? "de" : "en"));
   const skipNextLangPersist = useRef(false);
   const [online, setOnline] = useState(navigator.onLine);
@@ -163,17 +168,35 @@ function Understand({ copy, addChecklist }: { copy: (text: string) => void; addC
         });
     }
   };
-  const errorText = (error: unknown) => error instanceof Error ? error.message : "The local capture or OCR step failed.";
+  const errorText = (error: unknown) => {
+    if (error instanceof Error && error.message.trim()) return error.message;
+    if (typeof error === "string" && error.trim()) return error;
+    if (error && typeof error === "object" && "message" in error) return String((error as { message?: unknown }).message);
+    return "The local capture or OCR step failed.";
+  };
   const runLocalOcr = async (label: string, image: ImageData | File) => {
     setCaptureMessage(null);
     setCaptureState("ocr");
     try {
       const ocr = image instanceof File ? await recognizeGermanFile(image) : await recognizeGermanImage(image);
-      if (!ocr.text) throw new Error("No text was detected. Try a tighter crop with larger text.");
+      if (!ocr.text) {
+        setCaptureMessage(`OCR returned no text · ${Math.round(ocr.confidence)}% confidence · try a tighter crop with larger text`);
+        return;
+      }
       setText(ocr.text);
       setImageName(label);
       setCaptureMessage(`Local OCR complete · ${Math.round(ocr.confidence)}% confidence · German + English data`);
     } catch (error) {
+      setResult(null);
+      setProviderTranslation({
+        status: {
+          kind: "translation",
+          source: "provider",
+          state: isNativeWindowsShell() ? "offline" : "not-configured",
+          label: "Local Argos translation",
+          detail: "No translation is shown until a new text analysis succeeds."
+        }
+      });
       setCaptureMessage(errorText(error));
     } finally {
       setCaptureState("idle");

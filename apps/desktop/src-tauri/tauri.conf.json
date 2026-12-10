@@ -20,6 +20,18 @@
         "minHeight": 600,
         "resizable": true,
         "alwaysOnTop": true
+      },
+      {
+        "label": "capture-overlay",
+        "title": "BRIDGE DE screen selection",
+        "url": "index.html#capture",
+        "visible": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "focus": true
       }
     ],
     "security": {

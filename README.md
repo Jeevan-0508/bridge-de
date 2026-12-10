@@ -4,7 +4,7 @@ BRIDGE DE is a local-first PWA that helps international residents understand Ger
 
 **Verified live application:** [jeevan-0508.github.io/bridge-de](https://jeevan-0508.github.io/bridge-de/)
 
-> This repository is an honest implementation milestone. The PWA core and a real Tauri 2 native shell are implemented. The native capture/OCR path is local-first; full provider translation requires the explicit Argos setup documented in [TRANSLATION_PROVIDER.md](TRANSLATION_PROVIDER.md).
+> This repository is an honest implementation milestone. The PWA core and a real Tauri 2 native shell are implemented. The native capture/OCR path is local-first and has been manually verified for one Windows fixture; full provider translation requires the Argos setup documented in [TRANSLATION_PROVIDER.md](TRANSLATION_PROVIDER.md).
 
 ## What works now
 
@@ -14,12 +14,12 @@ BRIDGE DE is a local-first PWA that helps international residents understand Ger
 - Source-backed Germany guidance for registration, residence orientation, integration, employment, transport, housing, healthcare, tax, education, everyday life, driving, family, and emergencies.
 - Private local checklist with export and deletion.
 - Minimal Chrome/Edge Manifest V3 extension boundary for selected text.
-- Tauri 2 desktop shell with a native always-on-top window, Windows region capture, clipboard-image handoff, and local Tesseract.js OCR assets.
+- Tauri 2 desktop shell with a native always-on-top window, transparent in-app Windows region selection, direct in-memory monitor capture, and local Tesseract.js OCR assets.
 - Explicit capability status for local terminology signals, OCR, and the optional local Argos provider.
 
 ## Honest limitations
 
-This release is not a legal, medical, tax, or immigration adviser. It does not submit forms, make payments, monitor screens, provide live train data, or expose implicit remote AI. Native capture is user-initiated and handed off through the Windows Snipping Tool clipboard; no screenshot file is stored by BRIDGE DE. The optional Argos provider is not bundled into the installer yet. Tray/global shortcuts, multi-monitor/DPI coverage, and store publication remain open release work. The extension is an unpacked developer-mode boundary.
+This release is not a legal, medical, tax, or immigration adviser. It does not submit forms, make payments, monitor screens, provide live train data, or expose implicit remote AI. Native capture is user-initiated, limited to the current monitor, and kept in memory; no screenshot file is stored by BRIDGE DE. The optional Argos runtime/models are not bundled into the installer yet. Tray/global shortcuts, mixed-DPI/multi-monitor coverage, 30-fixture OCR, mobile camera capture, and store publication remain open release work. The extension is an unpacked developer-mode boundary.
 
 ## Run locally
 

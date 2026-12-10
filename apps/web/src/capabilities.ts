@@ -22,7 +22,7 @@ const nativeCaptureStatus: WebAssistantCapabilityStatus = {
   source: "local",
   state: "available",
   label: "Windows region capture",
-  detail: "User-initiated Snipping Tool selection. No screenshot file is stored by BRIDGE DE."
+  detail: "User-initiated in-app monitor selection. Pixels stay in memory and no screenshot file is stored by BRIDGE DE."
 };
 
 const nativeOcrStatus: WebAssistantCapabilityStatus = {

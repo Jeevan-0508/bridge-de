@@ -16,8 +16,9 @@ The script creates the ignored `.bridge-de-venv` environment, installs Argos,
 and downloads the official `de→en` and `en→de` model packages. It does not
 write credentials or send application text to a remote service.
 
-Launch the native shell from the same PowerShell session so the app can find
-the configured Python runtime:
+The native shell automatically checks the repository-local environment in a
+development checkout. An explicit override is still supported for an installed
+runtime or a custom location:
 
 ```powershell
 $env:BRIDGE_DE_ARGOS_PYTHON = (Resolve-Path .\.bridge-de-venv\Scripts\python.exe)

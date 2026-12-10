@@ -4,6 +4,14 @@ export interface CapturedImage {
   rgba: number[];
 }
 
+export interface CaptureBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  scaleFactor: number;
+}
+
 export function isNativeWindowsShell(): boolean {
   return window.location.hostname === "tauri.localhost";
 }
@@ -14,5 +22,23 @@ export async function captureNativeRegion(): Promise<CapturedImage> {
   }
 
   const { invoke } = await import("@tauri-apps/api/core");
-  return invoke<CapturedImage>("capture_region");
+  const { listen } = await import("@tauri-apps/api/event");
+  return new Promise<CapturedImage>(async (resolve, reject) => {
+    let finished = false;
+    const cleanup: Array<() => void> = [];
+    const finish = (action: () => void) => {
+      if (finished) return;
+      finished = true;
+      cleanup.forEach((dispose) => dispose());
+      action();
+    };
+    cleanup.push(await listen<CapturedImage>("capture-complete", (event) => finish(() => resolve(event.payload))));
+    cleanup.push(await listen<string>("capture-error", (event) => finish(() => reject(new Error(event.payload)))));
+    cleanup.push(await listen("capture-cancelled", () => finish(() => reject(new Error("Screen capture was cancelled.")))));
+    try {
+      await invoke("begin_capture");
+    } catch (error) {
+      finish(() => reject(error instanceof Error ? error : new Error(String(error))));
+    }
+  });
 }

@@ -2,12 +2,32 @@
 
 use serde::{Deserialize, Serialize};
 use std::io::Write;
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Position, Size, WebviewWindow};
 
 #[derive(Debug, Serialize)]
 struct CapturedImage {
     width: u32,
     height: u32,
     rgba: Vec<u8>,
+}
+
+#[derive(Debug, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct CaptureBounds {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    scale_factor: f64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CaptureSelection {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
 }
 
 #[derive(Debug, Deserialize)]
@@ -32,6 +52,62 @@ async fn capture_region(app: tauri::AppHandle) -> Result<CapturedImage, String> 
         let _ = app;
         Err("Native screen capture is only available in the Windows desktop shell.".to_string())
     }
+}
+
+#[tauri::command]
+fn begin_capture(app: AppHandle) -> Result<CaptureBounds, String> {
+    let main = app
+        .get_webview_window("main")
+        .ok_or_else(|| "The BRIDGE DE window is unavailable.".to_string())?;
+    let overlay = app
+        .get_webview_window("capture-overlay")
+        .ok_or_else(|| "The capture overlay is unavailable.".to_string())?;
+    let bounds = monitor_bounds(&main)?;
+
+    let result = (|| {
+        main.hide()
+            .map_err(|error| format!("Could not temporarily hide BRIDGE DE: {error}"))?;
+        overlay
+            .set_position(Position::Physical(PhysicalPosition { x: bounds.x, y: bounds.y }))
+            .map_err(|error| format!("Could not position the capture overlay: {error}"))?;
+        overlay
+            .set_size(Size::Physical(PhysicalSize { width: bounds.width, height: bounds.height }))
+            .map_err(|error| format!("Could not size the capture overlay: {error}"))?;
+        overlay
+            .show()
+            .map_err(|error| format!("Could not show the capture overlay: {error}"))?;
+        overlay
+            .set_focus()
+            .map_err(|error| format!("Could not focus the capture overlay: {error}"))?;
+        let _ = app.emit_to("capture-overlay", "capture-reset", ());
+        Ok(bounds)
+    })();
+    if result.is_err() {
+        let _ = overlay.hide();
+        let _ = main.show();
+        let _ = main.set_focus();
+    }
+    result
+}
+
+#[tauri::command]
+fn capture_bounds(app: AppHandle) -> Result<CaptureBounds, String> {
+    let overlay = app
+        .get_webview_window("capture-overlay")
+        .ok_or_else(|| "The capture overlay is unavailable.".to_string())?;
+    monitor_bounds(&overlay)
+}
+
+#[tauri::command]
+async fn complete_capture(app: AppHandle, selection: CaptureSelection) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || complete_capture_windows(app, selection))
+        .await
+        .map_err(|error| format!("Capture worker stopped unexpectedly: {error}"))?
+}
+
+#[tauri::command]
+fn cancel_capture(app: AppHandle) -> Result<(), String> {
+    restore_assistant(&app)
 }
 
 #[tauri::command]
@@ -132,9 +208,97 @@ fn capture_region_windows(app: tauri::AppHandle) -> Result<CapturedImage, String
 }
 
 #[cfg(windows)]
+fn monitor_bounds(window: &WebviewWindow) -> Result<CaptureBounds, String> {
+    let monitor = window
+        .current_monitor()
+        .map_err(|error| format!("Could not identify the active monitor: {error}"))?
+        .or_else(|| window.primary_monitor().ok().flatten())
+        .ok_or_else(|| "No display monitor is available for capture.".to_string())?;
+    let position = monitor.position();
+    let size = monitor.size();
+    Ok(CaptureBounds {
+        x: position.x,
+        y: position.y,
+        width: size.width,
+        height: size.height,
+        scale_factor: monitor.scale_factor(),
+    })
+}
+
+#[cfg(not(windows))]
+fn monitor_bounds(_: &WebviewWindow) -> Result<CaptureBounds, String> {
+    Err("Native screen capture is only available in the Windows desktop shell.".to_string())
+}
+
+#[cfg(windows)]
+fn complete_capture_windows(app: AppHandle, selection: CaptureSelection) -> Result<(), String> {
+    let overlay = app
+        .get_webview_window("capture-overlay")
+        .ok_or_else(|| "The capture overlay is unavailable.".to_string())?;
+    let main = app
+        .get_webview_window("main")
+        .ok_or_else(|| "The BRIDGE DE window is unavailable.".to_string())?;
+
+    let result = (|| {
+        if selection.width == 0 || selection.height == 0 {
+            return Err("Select a region with a visible width and height.".to_string());
+        }
+        let center_x = selection.x.saturating_add((selection.width / 2) as i32);
+        let center_y = selection.y.saturating_add((selection.height / 2) as i32);
+        let monitor = xcap::Monitor::from_point(center_x, center_y)
+            .map_err(|error| format!("Could not identify the selected monitor: {error}"))?;
+        let monitor_x = monitor.x().map_err(|error| format!("Could not read monitor position: {error}"))?;
+        let monitor_y = monitor.y().map_err(|error| format!("Could not read monitor position: {error}"))?;
+        let monitor_width = monitor.width().map_err(|error| format!("Could not read monitor width: {error}"))?;
+        let monitor_height = monitor.height().map_err(|error| format!("Could not read monitor height: {error}"))?;
+        let relative_x = selection.x.saturating_sub(monitor_x).max(0) as u32;
+        let relative_y = selection.y.saturating_sub(monitor_y).max(0) as u32;
+        let width = selection.width.min(monitor_width.saturating_sub(relative_x));
+        let height = selection.height.min(monitor_height.saturating_sub(relative_y));
+        if width == 0 || height == 0 {
+            return Err("The selected region is outside the active monitor.".to_string());
+        }
+        let image = monitor
+            .capture_region(relative_x, relative_y, width, height)
+            .map_err(|error| format!("Could not capture the selected region: {error}"))?;
+        let captured = CapturedImage { width, height, rgba: image.as_raw().clone() };
+        app.emit_to("main", "capture-complete", &captured)
+            .map_err(|error| format!("Could not return the captured region: {error}"))?;
+        Ok(())
+    })();
+
+    let _ = overlay.hide();
+    let _ = main.show();
+    let _ = main.set_focus();
+    if let Err(message) = &result {
+        let _ = app.emit_to("main", "capture-error", message);
+    }
+    result
+}
+
+#[cfg(not(windows))]
+fn complete_capture_windows(_: AppHandle, _: CaptureSelection) -> Result<(), String> {
+    Err("Native screen capture is only available in the Windows desktop shell.".to_string())
+}
+
+fn restore_assistant(app: &AppHandle) -> Result<(), String> {
+    if let Some(overlay) = app.get_webview_window("capture-overlay") {
+        let _ = overlay.hide();
+    }
+    let main = app
+        .get_webview_window("main")
+        .ok_or_else(|| "The BRIDGE DE window is unavailable.".to_string())?;
+    main.show()
+        .map_err(|error| format!("Could not restore BRIDGE DE: {error}"))?;
+    let _ = main.set_focus();
+    let _ = app.emit_to("main", "capture-cancelled", ());
+    Ok(())
+}
+
+#[cfg(windows)]
 fn translate_text_windows(request: TranslationRequest) -> Result<String, String> {
     const ARGOS_SCRIPT: &str = include_str!("translation/argos_translate.py");
-    let python = std::env::var_os("BRIDGE_DE_ARGOS_PYTHON").unwrap_or_else(|| "python".into());
+    let python = resolve_argos_python();
     let mut child = std::process::Command::new(python)
         .args([
             "-c",
@@ -175,9 +339,46 @@ fn translate_text_windows(request: TranslationRequest) -> Result<String, String>
     }
 }
 
+#[cfg(windows)]
+fn resolve_argos_python() -> std::ffi::OsString {
+    if let Some(configured) = std::env::var_os("BRIDGE_DE_ARGOS_PYTHON") {
+        return configured;
+    }
+
+    if let Ok(executable) = std::env::current_exe() {
+        let mut repo_root = executable.as_path();
+        for _ in 0..6 {
+            let Some(parent) = repo_root.parent() else { break };
+            repo_root = parent;
+        }
+        {
+            let candidate = repo_root.join(".bridge-de-venv").join("Scripts").join("python.exe");
+            if candidate.is_file() {
+                return candidate.into_os_string();
+            }
+        }
+    }
+
+    if let Ok(current_dir) = std::env::current_dir() {
+        let candidate = current_dir.join(".bridge-de-venv").join("Scripts").join("python.exe");
+        if candidate.is_file() {
+            return candidate.into_os_string();
+        }
+    }
+
+    "python".into()
+}
+
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![capture_region, translate_text])
+        .invoke_handler(tauri::generate_handler![
+            capture_region,
+            begin_capture,
+            capture_bounds,
+            complete_capture,
+            cancel_capture,
+            translate_text
+        ])
         .run(tauri::generate_context!())
         .expect("error while running BRIDGE DE desktop shell");
 }
