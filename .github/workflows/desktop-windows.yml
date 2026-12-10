@@ -1,0 +1,62 @@
+name: Windows native desktop
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-native-build:
+    name: Native no-bundle build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build native executable without bundling
+        shell: pwsh
+        run: .\apps\desktop\build-windows.ps1
+
+      - name: Verify native executable exists
+        shell: pwsh
+        run: |
+          $executable = Join-Path $env:GITHUB_WORKSPACE "apps\desktop\src-tauri\target\release\bridge-de-desktop.exe"
+          if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
+            throw "Expected native executable was not produced: $executable"
+          }
+          "Native executable: $executable" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Upload native executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: bridge-de-windows-native
+          path: apps/desktop/src-tauri/target/release/bridge-de-desktop.exe
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Blank-screen regression check (manual gate)
+        shell: pwsh
+        run: |
+          @"
+          ## Blank-screen regression check
+
+          **Status: MANUAL GATE — NOT RUN IN CI**
+
+          GUI automation is not available in this workflow. Before treating a Windows build as release-verified, a reviewer must download the `bridge-de-windows-native` artifact, launch the executable on a Windows machine, confirm the BRIDGE DE window renders non-empty content on first paint, resize it, and close it normally. Record the result in `WINDOWS_BUILD_VERIFICATION.md` or the release evidence.
+          "@ | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append

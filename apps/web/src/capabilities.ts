@@ -17,6 +17,22 @@ const captureStatus: WebAssistantCapabilityStatus = {
   detail: "Unavailable in this PWA release. Nothing is monitored in the background."
 };
 
+const nativeCaptureStatus: WebAssistantCapabilityStatus = {
+  kind: "capture",
+  source: "local",
+  state: "available",
+  label: "Windows region capture",
+  detail: "User-initiated Snipping Tool selection. No screenshot file is stored by BRIDGE DE."
+};
+
+const nativeOcrStatus: WebAssistantCapabilityStatus = {
+  kind: "ocr",
+  source: "local",
+  state: "available",
+  label: "Local OCR",
+  detail: "Tesseract.js runs on this device with bundled German and English language data."
+};
+
 export const webAssistantCapabilityKinds: readonly WebAssistantCapabilityKind[] = ["capture", "ocr", "translation"];
 
 export function getWebCapabilityStatus(kind: CapabilityKind): CapabilityStatus {
@@ -24,7 +40,9 @@ export function getWebCapabilityStatus(kind: CapabilityKind): CapabilityStatus {
 }
 
 export function getAssistantCapabilityStatus(kind: WebAssistantCapabilityKind): WebAssistantCapabilityStatus {
-  if (kind === "capture") return captureStatus;
+  const nativeShell = typeof window !== "undefined" && window.location.hostname === "tauri.localhost";
+  if (kind === "capture") return nativeShell ? nativeCaptureStatus : captureStatus;
+  if (kind === "ocr") return nativeShell ? nativeOcrStatus : getWebCapabilityStatus(kind);
   const status = getWebCapabilityStatus(kind);
   return kind === "translation" ? { ...status, label: "Translation (local terms)" } : status;
 }

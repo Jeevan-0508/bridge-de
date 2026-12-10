@@ -11,6 +11,8 @@ Evidence date: 2026-12-10. This file records only checks that actually ran or ob
 | Hosted CI quality workflow | **Not directly verified** | `.github/workflows/quality.yml` is present, but no hosted quality run was observed in this audit. |
 | GitHub Pages deployment | **Verified** | Pages run `48396080599` passed for commit `02b846d`; direct request returned HTTP 200 and the public bundle included the capability boundary and `bridge-de-v2` service-worker cache. |
 | Tauri shell build | **Passed** | `.\apps\desktop\build-windows.ps1` discovered MSVC and Windows SDK 10.0.26100.0, then built `bridge-de-desktop.exe` with exit code 0. |
+| Native capture/OCR compile gate | **Passed** | Native `capture_region` command compiled with `arboard`, asynchronous worker handoff, and the web build prepared local Tesseract.js worker/core plus `deu`/`eng` assets. A transient Snipping Tool overlay was reached; automated drag selection was not reliable, so no OCR fixture pass is claimed. |
+| Local Argos translation smoke | **Passed separately** | Explicit Argos runtime and `de→en`/`en→de` models were installed in an ignored local environment. A multi-paragraph German sample returned genuine English output with the 2-week deadline and fee preserved semantically. The installer does not bundle this runtime yet. |
 | Tauri NSIS bundle | **Passed** | `.\apps\desktop\build-windows.ps1 -Bundle` produced `BRIDGE DE_0.1.0_x64-setup.exe` (1.95 MiB). |
 | Native smoke test | **Passed** | Launched the built executable from a clean service-worker cache, observed the real `BRIDGE DE — Germany, decoded` window, rendered WebView content, manual assistant activation, successful native resize, and system close. |
 
@@ -42,7 +44,7 @@ Observed interactions:
 - Fresh-browser persistence after closing/reopening a browser context.
 - Mobile/tablet/desktop viewport matrix, keyboard-only navigation, screen-reader pass, and automated accessibility scan.
 - Chrome/Edge selected-text extension smoke test and store publication.
-- Capture, OCR, tray, global shortcut, DPI, and multi-monitor tests.
+- Successful capture selection, OCR fixtures, tray, global shortcut, DPI, and multi-monitor tests.
 - OCR fixtures, remote provider behavior, live transport/weather/jobs behavior, and outage handling.
 
 These are evidence gaps or explicit scope blockers, not passing tests.
@@ -51,8 +53,8 @@ These are evidence gaps or explicit scope blockers, not passing tests.
 
 ```text
 bridge-de-desktop.exe
-SHA-256 4F4D8CCC1363EFD5D2B3B1E640E49C9F6CA4360948E8A63BEAE1209A48E93D30
+SHA-256 FCF4EA063224FED11FAE157A4C8593E06D6F199CBB9E8694A55083353CEA2090
 
 BRIDGE DE_0.1.0_x64-setup.exe
-SHA-256 6969F5B3B1DF776BD205B6D948DEB0E762392631CF9A3FA461427C4660FA3FDB
+SHA-256 9788E18D12AE83ACD21EEB8828DE44B52513BB0CD721533195186FA5BCD31D10
 ```

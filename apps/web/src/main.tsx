@@ -3,9 +3,15 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { analyseGermanText, emergencyContacts, isStale, knowledgeEntries, phrases, type ChecklistItem, type ExplanationResult, type KnowledgeEntry } from "@bridge/core";
 import { getAssistantCapabilityStatus, getWebAssistantCapabilityStatuses, type WebAssistantCapabilityStatus } from "./capabilities";
+import { AssistantTabs } from "./assistant-tabs";
+import { createAssistantPresentation } from "./assistant-presentation";
+import { captureNativeRegion, isNativeWindowsShell } from "./nativeCapture";
+import { recognizeGermanFile, recognizeGermanImage } from "./ocr";
+import { translateGermanToEnglish } from "./translation";
 import "./styles.css";
 import "./accessibility.css";
 import "./capabilities.css";
+import "./assistant-tabs.css";
 
 type Route = "home" | "understand" | "knowledge" | "checklist" | "emergency" | "settings";
 type Lang = "en" | "de";
@@ -96,7 +102,7 @@ function AssistantPanel() {
     <div className="assistant-panel-heading"><div><span className="result-label">Assistant</span><h3 id="assistant-panel-title">Choose when to use assistance</h3><p>Activation is manual and limited to this page.</p></div><span className={`assistant-state ${activated ? "active" : ""}`} role="status">{activated ? "Text-only active" : "Off"}</span></div>
     <div className="assistant-panel-actions"><button className="button secondary small" type="button" onClick={() => setActivated(true)} disabled={activated}>{activated ? "Text assistant active" : "Activate assistant"}</button>{activated && <button className="text-button" type="button" onClick={() => setActivated(false)}>Deactivate</button>}</div>
     <div className="assistant-capabilities" aria-label="Assistant capability status">{statuses.map((status) => <CapabilityRow key={status.kind} status={status} />)}</div>
-    <p className="assistant-disclaimer">Activation does not start screen capture or image processing. Pasted text analysis remains local.</p>
+    <p className="assistant-disclaimer">{isNativeWindowsShell() ? "Activation never monitors in the background. Capture remains user-initiated, and OCR stays local." : "Activation does not start screen capture or image processing. Pasted text analysis remains local."}</p>
   </section>;
 }
 
@@ -104,12 +110,99 @@ function Understand({ copy, addChecklist }: { copy: (text: string) => void; addC
   const [text, setText] = useState("");
   const [result, setResult] = useState<ExplanationResult | null>(null);
   const [imageName, setImageName] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [captureState, setCaptureState] = useState<"idle" | "capturing" | "ocr">("idle");
+  const [captureMessage, setCaptureMessage] = useState<string | null>(null);
+  const [providerTranslation, setProviderTranslation] = useState<{ status: WebAssistantCapabilityStatus; text?: string; error?: { message: string; retryable?: boolean } }>({
+    status: {
+      kind: "translation",
+      source: "provider",
+      state: "not-configured",
+      label: "Local Argos translation",
+      detail: "No local Argos provider is configured. The original German remains preserved."
+    }
+  });
   const ocrStatus = getAssistantCapabilityStatus("ocr");
-  const analyse = () => { if (text.trim()) setResult(analyseGermanText(text)); };
-  return <section className="page section"><div className="page-header"><div><p className="eyebrow">Local-first text assistance</p><h1>Understand German text.</h1><p>Paste a letter, notice, email, or form excerpt. The first pass stays on this device and uses deterministic terminology rules.</p></div><span className="mode-badge"><i /> Offline rules mode</span></div><div className="understand-grid"><div className="input-panel"><div className="panel-heading"><span>1</span><div><h2>Bring your text</h2><p>Paste mode stays on this device.</p></div></div><AssistantPanel /><textarea value={text} onChange={(event) => setText(event.target.value)} placeholder="Paste German text here…" aria-label="German text to understand" /><div className="input-tools"><button className="button secondary small" onClick={() => setText(SAMPLE)}>Use a safe sample</button><label className="file-button" aria-label="Select image for OCR">{imageName ? `Selected locally: ${imageName}` : `${ocrStatus.label} — ${capabilityStateLabel(ocrStatus.state)}`}<input type="file" accept="image/*" onChange={(event) => setImageName(event.target.files?.[0]?.name || null)} /></label></div>{imageName && <p className="privacy-hint" role="status">Image selected on this device. {ocrStatus.detail}</p>}<button className="button primary full" onClick={analyse} disabled={!text.trim()}>Analyse text <span>→</span></button><p className="privacy-hint">Paste mode never sends content to a remote provider. OCR has no configured provider in this release.</p></div><div className="result-panel">{!result ? <div className="empty-result"><div className="empty-icon">✦</div><h2>Your explanation will appear here</h2><p>We will preserve the source text and show local translation signals, actions, deadlines, and uncertainty separately.</p></div> : <Result result={result} copy={copy} addChecklist={addChecklist} />}</div></div></section>;
+  const captureStatus = getAssistantCapabilityStatus("capture");
+  const analyse = () => {
+    if (!text.trim()) return;
+    setResult(analyseGermanText(text));
+    setProviderTranslation({
+      status: {
+        kind: "translation",
+        source: "provider",
+        state: isNativeWindowsShell() ? "offline" : "not-configured",
+        label: "Local Argos translation",
+        detail: isNativeWindowsShell() ? "Contacting the local Argos provider…" : "No provider is configured for this web release."
+      }
+    });
+    if (isNativeWindowsShell()) {
+      void translateGermanToEnglish(text)
+        .then(({ text: translated }) => setProviderTranslation({
+          status: {
+            kind: "translation",
+            source: "provider",
+            state: "available",
+            label: "Local Argos translation",
+            detail: "Translated on this device by the configured Argos provider."
+          },
+          text: translated
+        }))
+        .catch((error: unknown) => {
+          const message = error instanceof Error ? error.message : "The local Argos provider could not translate this text.";
+          setProviderTranslation({
+            status: {
+              kind: "translation",
+              source: "provider",
+              state: "error",
+              label: "Local Argos translation",
+              detail: "The local Argos provider did not return a translation."
+            },
+            error: { message, retryable: true }
+          });
+        });
+    }
+  };
+  const errorText = (error: unknown) => error instanceof Error ? error.message : "The local capture or OCR step failed.";
+  const runLocalOcr = async (label: string, image: ImageData | File) => {
+    setCaptureMessage(null);
+    setCaptureState("ocr");
+    try {
+      const ocr = image instanceof File ? await recognizeGermanFile(image) : await recognizeGermanImage(image);
+      if (!ocr.text) throw new Error("No text was detected. Try a tighter crop with larger text.");
+      setText(ocr.text);
+      setImageName(label);
+      setCaptureMessage(`Local OCR complete · ${Math.round(ocr.confidence)}% confidence · German + English data`);
+    } catch (error) {
+      setCaptureMessage(errorText(error));
+    } finally {
+      setCaptureState("idle");
+    }
+  };
+  const capture = async () => {
+    setCaptureMessage(null);
+    setCaptureState("capturing");
+    try {
+      const image = await captureNativeRegion();
+      const imageData = new ImageData(new Uint8ClampedArray(image.rgba), image.width, image.height);
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      canvas.getContext("2d")?.putImageData(imageData, 0, 0);
+      setPreviewUrl(canvas.toDataURL("image/png"));
+      await runLocalOcr("Windows region capture", imageData);
+    } catch (error) {
+      setCaptureState("idle");
+      setCaptureMessage(errorText(error));
+    }
+  };
+  const handleFile = (file: File | undefined) => {
+    if (file) void runLocalOcr(file.name, file);
+  };
+  return <section className="page section"><div className="page-header"><div><p className="eyebrow">Local-first text assistance</p><h1>Understand German text.</h1><p>Paste a letter, notice, email, or form excerpt. The first pass stays on this device and uses deterministic terminology rules.</p></div><span className="mode-badge"><i /> Offline rules mode</span></div><div className="understand-grid"><div className="input-panel"><div className="panel-heading"><span>1</span><div><h2>Bring your text</h2><p>Paste mode stays on this device.</p></div></div><AssistantPanel /><textarea value={text} onChange={(event) => setText(event.target.value)} placeholder="Paste German text here…" aria-label="German text to understand" /><div className="input-tools"><button className="button secondary small" type="button" onClick={() => setText(SAMPLE)}>Use a safe sample</button><button className="button secondary small" type="button" onClick={() => void capture()} disabled={!isNativeWindowsShell() || captureState !== "idle"} title={captureStatus.detail}>{captureState === "capturing" ? "Select a region…" : captureState === "ocr" ? "Running local OCR…" : "Capture region"}</button><label className="file-button" aria-label="Select image for OCR">{imageName ? `Selected locally: ${imageName}` : `${ocrStatus.label} — ${capabilityStateLabel(ocrStatus.state)}`}<input type="file" accept="image/*" onChange={(event) => handleFile(event.target.files?.[0])} /></label></div>{captureMessage && <p className="privacy-hint" role="status">{captureMessage}</p>}{previewUrl && <img className="capture-preview" src={previewUrl} alt="Preview of the user-selected screenshot region" />}{imageName && <p className="privacy-hint" role="status">Image selected on this device. {ocrStatus.detail}</p>}<button className="button primary full" onClick={analyse} disabled={!text.trim()}>Analyse text <span>→</span></button><p className="privacy-hint">Capture and OCR stay local. Translation remains explicitly labelled until a full provider is configured.</p></div><div className="result-panel">{!result ? <div className="empty-result"><div className="empty-icon">✦</div><h2>Your explanation will appear here</h2><p>We will preserve the source text and show local translation signals, actions, deadlines, and uncertainty separately.</p></div> : <Result result={result} copy={copy} addChecklist={addChecklist} providerTranslation={providerTranslation} />}</div></div></section>;
 }
 
-function Result({ result, copy, addChecklist }: { result: ExplanationResult; copy: (text: string) => void; addChecklist: (item: ChecklistItem) => void }) { return <div className="result-content"><div className="result-top"><div><p className="eyebrow">Analysis · {result.mode}</p><h2>What this text signals</h2></div><button className="text-button" onClick={() => copy(result.naturalTranslation)}>Copy local translation signals</button></div><div className="capability-notice"><strong>Local-only translation signal</strong><span>Known terms are substituted on this device. No translation provider is configured, so this is not a full translation.</span></div>{result.warning && <div className="caution"><strong>Use care</strong><span>This may affect {result.warning} matters. Confirm important details with the responsible authority or a qualified professional.</span></div>}<div className="result-block"><span className="result-label">Original German</span><p className="original-text">{result.originalText}</p></div><div className="translation-pair"><div className="result-block"><span className="result-label">Local term translation</span><p>{result.literalTranslation}</p></div><div className="result-block"><span className="result-label">Plain-language explanation</span><p>{result.plainLanguageExplanation}</p></div></div><div className="signal-row">{result.obligations.length > 0 && <div className="signal required"><span>!</span><div><strong>Required action</strong>{result.obligations.map((item) => <p key={item.evidence}>{item.text}</p>)}<button className="mini-action" onClick={() => addChecklist({ id: crypto.randomUUID(), title: "Review: " + result.obligations[0].text, status: "todo" })}>+ Add to my list</button></div></div>}{result.optionalActions.length > 0 && <div className="signal optional"><span>○</span><div><strong>Optional / permitted</strong>{result.optionalActions.map((item) => <p key={item}>{item}</p>)}</div></div>}</div>{(result.deadlines.length > 0 || result.amounts.length > 0) && <div className="facts-grid">{result.deadlines.length > 0 && <div><span className="result-label">Deadlines</span>{result.deadlines.map((item) => <p key={item.text}><strong>↳ {item.text}</strong></p>)}</div>}{result.amounts.length > 0 && <div><span className="result-label">Amounts</span>{result.amounts.map((item) => <p key={item.value}><strong>€ {item.value.replace(/€/g, "").trim()}</strong></p>)}</div>}</div>}<div className="uncertainty"><span>?</span><div><strong>Uncertainty to keep in mind</strong>{(result.uncertainty.length ? result.uncertainty : ["No additional uncertainty signal was detected by the offline rules."]).map((item) => <p key={item}>{item}</p>)}</div></div></div>; }
+function Result({ result, copy, addChecklist, providerTranslation }: { result: ExplanationResult; copy: (text: string) => void; addChecklist: (item: ChecklistItem) => void; providerTranslation: { status: WebAssistantCapabilityStatus; text?: string; error?: { message: string; retryable?: boolean } } }) { return <AssistantTabs presentation={createAssistantPresentation(result, { providerTranslationStatus: providerTranslation.status, providerTranslationText: providerTranslation.text, translationError: providerTranslation.error })} onCopy={copy} addChecklist={addChecklist} />; }
 
 function Knowledge() { const [query, setQuery] = useState(""); const filtered = knowledgeEntries.filter((entry) => `${entry.title} ${entry.category} ${entry.germanTerms.join(" ")}`.toLowerCase().includes(query.toLowerCase())); const [selected, setSelected] = useState<KnowledgeEntry | null>(null); return <section className="page section"><div className="page-header"><div><p className="eyebrow">Verified information, clearly bounded</p><h1>Germany, decoded.</h1><p>Start with practical guidance for life in Germany. Each card names its jurisdiction, authority, source, and uncertainty.</p></div><div className="coverage-note"><strong>{knowledgeEntries.length} curated cards</strong><span>Initial federal + Bavaria focus</span></div></div><div className="search-row"><label className="search-box"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search Anmeldung, Warmmiete, 116117…" aria-label="Search knowledge" /></label><span className="freshness-key"><i className="fresh-dot" /> Freshness is checked against each source date</span></div>{selected ? <KnowledgeDetail entry={selected} close={() => setSelected(null)} /> : <div className="knowledge-grid">{filtered.map((entry) => <button className="knowledge-card" key={entry.id} onClick={() => setSelected(entry)}><div className="card-meta"><span className="category-pill">{entry.category}</span><span className={isStale(entry) ? "stale" : "fresh"}>{isStale(entry) ? "Needs review" : "Checked"}</span></div><h2>{entry.title}</h2><p>{entry.explanation}</p><div className="terms">{entry.germanTerms.slice(0, 3).map((term) => <span key={term}>{term}</span>)}</div><span className="card-link">Open guidance <span>↗</span></span></button>)}</div>}</section>; }
 function KnowledgeDetail({ entry, close }: { entry: KnowledgeEntry; close: () => void }) { return <div className="detail-card"><button className="text-button" onClick={close}>← Back to guidance</button><div className="detail-heading"><div><span className="category-pill">{entry.category}</span><h2>{entry.title}</h2><p>{entry.explanation}</p></div><span className={isStale(entry) ? "stale" : "fresh"}>{isStale(entry) ? "Needs review" : "Verified · " + entry.verifiedAt}</span></div><div className="detail-columns"><div><h3>Prepare</h3><ul>{entry.requiredDocuments.map((item) => <li key={item}>{item}</li>)}</ul><h3>Typical path</h3><ol>{entry.process.map((item) => <li key={item}>{item}</li>)}</ol></div><div className="source-box"><span className="result-label">Responsible authority</span><strong>{entry.authority}</strong><span className="result-label">Jurisdiction</span><strong>{entry.jurisdiction}{entry.region ? ` · ${entry.region}` : ""}</strong><span className="result-label">Official source</span>{entry.officialSources.map((source) => <a href={source.url} target="_blank" rel="noreferrer" key={source.url}>{source.publisher} ↗</a>)}<span className="result-label">Uncertainty</span>{entry.uncertainty.map((item) => <p key={item}>{item}</p>)}</div></div></div>; }
@@ -118,6 +211,6 @@ function Checklist({ items, toggle, add, exportData, deleteData }: { items: Chec
 
 function Emergency() { return <section className="page section emergency-page"><div className="page-header"><div><p className="eyebrow light">No login · No AI · No internet required</p><h1>Get help now.</h1><p>When you are unsure in an immediate emergency, call 112. If you can, give your location and describe what happened.</p></div><div className="emergency-symbol">!</div></div><div className="emergency-grid">{emergencyContacts.map((item) => <a className="emergency-card" href={`tel:${item.number}`} key={item.number}><strong>{item.number}</strong><div><h2>{item.label}</h2><span>{item.german}</span><p>{item.detail}</p></div><span className="call-arrow">↗</span></a>)}</div><div className="phrase-section"><div><p className="eyebrow">Useful phrases</p><h2>Say what you need.</h2></div><div className="phrase-grid">{phrases.map((phrase) => <div className="phrase" key={phrase.de}><strong>{phrase.de}</strong><span>{phrase.en}</span></div>)}</div></div></section>; }
 
-function Settings({ online, lang, setLang, exportData, deleteData }: { online: boolean; lang: Lang; setLang: (lang: Lang) => void; exportData: () => void; deleteData: () => void }) { return <section className="page section narrow"><div className="page-header"><div><p className="eyebrow">Trust by design</p><h1>Settings & privacy.</h1><p>BRIDGE DE is intentionally useful before any AI provider or account is configured.</p></div></div><div className="settings-list"><div className="setting-row"><div><strong>Interface language</strong><span>English and German labels are available in this release.</span></div><button className="button secondary small" onClick={() => setLang(lang === "en" ? "de" : "en")}>{lang === "en" ? "Switch to Deutsch" : "Auf Englisch wechseln"}</button></div><div className="setting-row"><div><strong>Connection status</strong><span>{online ? "Online. Core features still stay local unless you explicitly add a provider." : "Offline. Emergency, glossary, guidance cards, and local checklist remain available."}</span></div><span className={online ? "status online" : "status"}><i />{online ? "Online" : "Offline"}</span></div><div className="setting-row"><div><strong>Remote AI</strong><span>Not configured. No provider keys are shipped in this web app.</span></div><span className="status">Disabled</span></div><div className="setting-row"><div><strong>Stored data</strong><span>Checklist and language preference are stored in this browser.</span></div><div><button className="button secondary small" onClick={exportData}>Export</button> <button className="button danger small" onClick={deleteData}>Delete</button></div></div></div><div className="limitations"><h2>What this release does not claim</h2><ul><li>It is not a legal, immigration, tax, or medical adviser.</li><li>It does not provide live train departures, platform changes, or prices.</li><li>It does not provide a native Windows overlay or system-wide capture.</li><li>Image OCR, remote translation, and browser extension packaging are separate, explicitly labelled workstreams.</li></ul></div></section>; }
+function Settings({ online, lang, setLang, exportData, deleteData }: { online: boolean; lang: Lang; setLang: (lang: Lang) => void; exportData: () => void; deleteData: () => void }) { return <section className="page section narrow"><div className="page-header"><div><p className="eyebrow">Trust by design</p><h1>Settings & privacy.</h1><p>BRIDGE DE is intentionally useful before any AI provider or account is configured.</p></div></div><div className="settings-list"><div className="setting-row"><div><strong>Interface language</strong><span>English and German labels are available in this release.</span></div><button className="button secondary small" onClick={() => setLang(lang === "en" ? "de" : "en")}>{lang === "en" ? "Switch to Deutsch" : "Auf Englisch wechseln"}</button></div><div className="setting-row"><div><strong>Connection status</strong><span>{online ? "Online. Core features still stay local unless you explicitly add a provider." : "Offline. Emergency, glossary, guidance cards, and local checklist remain available."}</span></div><span className={online ? "status online" : "status"}><i />{online ? "Online" : "Offline"}</span></div><div className="setting-row"><div><strong>Remote AI</strong><span>Not configured. No provider keys are shipped in this web app.</span></div><span className="status">Disabled</span></div><div className="setting-row"><div><strong>Stored data</strong><span>Checklist and language preference are stored in this browser.</span></div><div><button className="button secondary small" onClick={exportData}>Export</button> <button className="button danger small" onClick={deleteData}>Delete</button></div></div></div><div className="limitations"><h2>What this release does not claim</h2><ul><li>It is not a legal, immigration, tax, or medical adviser.</li><li>It does not provide live train departures, platform changes, or prices.</li><li>It does not monitor the desktop or capture without an explicit user action.</li><li>The optional local Argos runtime is setup-driven and is not bundled in the installer yet.</li></ul></div></section>; }
 
 createRoot(document.getElementById("root")!).render(<React.StrictMode><App /></React.StrictMode>);

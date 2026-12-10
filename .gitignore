@@ -9,3 +9,22 @@ coverage/
 *.zip
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
+apps/web/public/ocr/
+.bridge-de-venv/
+
+# Native build and packaging outputs
+*.exe
+*.msi
+*.dmg
+*.deb
+*.rpm
+*.AppImage
+*.pdb
+.vs/
+
+# Local signing keys and certificates
+.secrets/
+*.key
+*.pem
+*.p12
+*.pfx
