@@ -15,5 +15,5 @@
 | OCR | Local engine implemented; one runtime fixture verified | Tesseract.js worker/core plus German/English language data are prepared during the web build. A manual native capture of a synthetic German fixture produced 92% OCR confidence and preserved the original text; the 30-fixture suite is still open. |
 | Translation provider | Local Argos path verified in native shell | Windows shell invokes Argos Translate DE↔EN, auto-discovering the repo-local environment in development or accepting `BRIDGE_DE_ARGOS_PYTHON`. A native run returned genuine English after model warm-up; runtime/models are setup-driven and not bundled in the installer. |
 | Live transport/weather/jobs | Not implemented | Official links only; no unverified APIs |
-| CI/CD | Configured | Quality, Pages, and Windows workflows are present; current V5 changes still need a hosted run after push |
+| CI/CD | Verified for V5 commit | Quality run 48586316158, Pages run 48586316166, and Windows run 48586317546 all passed for commit `6d685f9` |
 | Dependency audit | Passed locally | `pnpm audit --audit-level high` reported no known vulnerabilities on 2026-12-09 |

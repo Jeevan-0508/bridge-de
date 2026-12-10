@@ -8,7 +8,9 @@ Evidence date: 2026-12-10. This file records only checks that actually ran or ob
 |---|---|---|
 | `pnpm check` | **Passed** | Typecheck, recursive tests, and web/extension production builds completed with exit code 0. Core: 7 tests passed. Web: 8 tests passed across 3 files. Extension: 1 test passed. |
 | `pnpm audit --audit-level high` | **Passed** | Output: `No known vulnerabilities found`. |
-| Hosted CI quality workflow | **Not directly verified for V5** | `.github/workflows/quality.yml` is present; the last V4 hosted runs passed, but the current V5 commit still needs its own hosted run. |
+| Hosted CI quality workflow | **Passed** | Quality run [48586316158](https://github.com/Jeevan-0508/bridge-de/actions/runs/48586316158) passed for commit `6d685f9`; typecheck, tests, build, and audit all passed. |
+| Hosted Pages deployment | **Passed** | Pages run [48586316166](https://github.com/Jeevan-0508/bridge-de/actions/runs/48586316166) passed and deployed the PWA for commit `6d685f9`. |
+| Hosted Windows native workflow | **Passed** | Windows run [48586317546](https://github.com/Jeevan-0508/bridge-de/actions/runs/48586317546) passed the no-bundle build, executable existence check, artifact upload, and configured blank-screen gate. |
 | GitHub Pages deployment | **Verified** | Pages run `48396080599` passed for commit `02b846d`; direct request returned HTTP 200 and the public bundle included the capability boundary and `bridge-de-v2` service-worker cache. |
 | Tauri shell build | **Passed** | `.\apps\desktop\build-windows.ps1` discovered MSVC and Windows SDK 10.0.26100.0, then built `bridge-de-desktop.exe` with exit code 0. |
 | Native capture/OCR runtime chain | **Passed manually for one fixture** | In the built native Windows app, BRIDGE DE opened its transparent in-app selection overlay, captured a user-dragged Notepad region directly, returned an in-memory preview, and completed local OCR at 92% confidence. The original German remained editable/preserved. This is one synthetic fixture, not a 30-fixture or multi-monitor/DPI pass. |
