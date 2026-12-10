@@ -7,7 +7,11 @@ $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\")).Path
 $userProfilePath = [Environment]::GetFolderPath("UserProfile")
 $rustBinPath = Join-Path $userProfilePath ".cargo\bin"
-$msvcBinCandidates = Get-ChildItem "C:\Program Files (x86)\Microsoft Visual Studio" -Filter link.exe -Recurse -ErrorAction SilentlyContinue |
+$visualStudioRoots = @(
+  "C:\Program Files (x86)\Microsoft Visual Studio",
+  "C:\Program Files\Microsoft Visual Studio"
+) | Where-Object { Test-Path -LiteralPath $_ }
+$msvcBinCandidates = Get-ChildItem $visualStudioRoots -Filter link.exe -Recurse -ErrorAction SilentlyContinue |
   Where-Object { $_.FullName -match "\\VC\\Tools\\MSVC\\[^\\]+\\bin\\Hostx64\\x64\\link\.exe$" } |
   Sort-Object FullName -Descending
 $msvcLink = $msvcBinCandidates | Select-Object -First 1
