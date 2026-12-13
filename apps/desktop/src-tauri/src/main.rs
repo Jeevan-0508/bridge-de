@@ -2,7 +2,15 @@
 
 use serde::{Deserialize, Serialize};
 use std::io::Write;
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Position, Size, WebviewWindow};
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Position, Size, WebviewWindow,
+    WindowEvent,
+};
+
+#[cfg(windows)]
+use tauri_plugin_global_shortcut::ShortcutState;
 
 #[derive(Debug, Serialize)]
 struct CapturedImage {
@@ -295,6 +303,23 @@ fn restore_assistant(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+fn show_assistant(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+fn request_capture(app: &AppHandle) {
+    show_assistant(app);
+    let _ = app.emit_to("main", "global-capture-request", ());
+}
+
+fn request_settings(app: &AppHandle) {
+    show_assistant(app);
+    let _ = app.emit_to("main", "navigate-settings", ());
+}
+
 #[cfg(windows)]
 fn translate_text_windows(request: TranslationRequest) -> Result<String, String> {
     const ARGOS_SCRIPT: &str = include_str!("translation/argos_translate.py");
@@ -359,6 +384,17 @@ fn resolve_argos_python() -> std::ffi::OsString {
         }
     }
 
+    if let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") {
+        let candidate = std::path::PathBuf::from(local_app_data)
+            .join("BRIDGE DE")
+            .join("argos-venv")
+            .join("Scripts")
+            .join("python.exe");
+        if candidate.is_file() {
+            return candidate.into_os_string();
+        }
+    }
+
     if let Ok(current_dir) = std::env::current_dir() {
         let candidate = current_dir.join(".bridge-de-venv").join("Scripts").join("python.exe");
         if candidate.is_file() {
@@ -371,6 +407,72 @@ fn resolve_argos_python() -> std::ffi::OsString {
 
 fn main() {
     tauri::Builder::default()
+        .setup(|app| {
+            let show = MenuItem::with_id(app, "show", "Show BRIDGE DE", true, None::<&str>)?;
+            let capture = MenuItem::with_id(app, "capture", "Capture region", true, None::<&str>)?;
+            let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit BRIDGE DE", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show, &capture, &settings, &quit])?;
+            let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))?;
+
+            TrayIconBuilder::with_id("main-tray")
+                .icon(icon)
+                .menu(&menu)
+                .tooltip("BRIDGE DE — Germany, decoded")
+                .on_menu_event(|app, event| match event.id().as_ref() {
+                    "show" => show_assistant(app),
+                    "capture" => request_capture(app),
+                    "settings" => request_settings(app),
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        show_assistant(tray.app_handle());
+                    }
+                })
+                .build(app)?;
+
+            #[cfg(windows)]
+            {
+                match tauri_plugin_global_shortcut::Builder::new()
+                    .with_shortcuts(["Ctrl+Alt+B"])
+                {
+                    Ok(builder) => {
+                        let shortcut_plugin = builder
+                            .with_handler(|app, _shortcut, event| {
+                                if event.state == ShortcutState::Pressed {
+                                    request_capture(app);
+                                }
+                            })
+                            .build();
+                        if let Err(error) = app.handle().plugin(shortcut_plugin) {
+                            eprintln!(
+                                "Global shortcut unavailable; BRIDGE DE will continue without Ctrl+Alt+B: {error}"
+                            );
+                        }
+                    }
+                    Err(error) => eprintln!(
+                        "Global shortcut unavailable; BRIDGE DE will continue without Ctrl+Alt+B: {error}"
+                    ),
+                }
+            }
+
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if window.label() == "main" {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             capture_region,
             begin_capture,

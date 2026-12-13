@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "identifier": "de.bridgede.desktop",
   "build": {
-    "beforeDevCommand": "pnpm --filter @bridge/web dev -- --host 127.0.0.1 --port 1420",
+    "beforeDevCommand": "pnpm --filter @bridge/web exec vite --host 127.0.0.1 --port 1420",
     "devUrl": "http://127.0.0.1:1420/bridge-de/",
     "beforeBuildCommand": "pnpm --filter @bridge/web build",
     "frontendDist": "../../web/dist"

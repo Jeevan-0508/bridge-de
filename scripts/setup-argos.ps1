@@ -5,7 +5,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$environmentPath = Join-Path $repoRoot $EnvironmentDirectory
+$environmentPath = if ([System.IO.Path]::IsPathRooted($EnvironmentDirectory)) {
+  $EnvironmentDirectory
+} else {
+  Join-Path $repoRoot $EnvironmentDirectory
+}
 $pythonPath = Join-Path $environmentPath "Scripts\python.exe"
 
 if (-not (Test-Path -LiteralPath $pythonPath -PathType Leaf)) {
@@ -20,7 +24,7 @@ if (-not (Test-Path -LiteralPath $pythonPath -PathType Leaf)) {
 & $pythonPath -m pip install --upgrade pip argostranslate
 if ($LASTEXITCODE -ne 0) { throw "Could not install Argos Translate." }
 
-@'
+ $argosSetupCode = @'
 import argostranslate.package as package
 
 package.update_package_index()
@@ -31,7 +35,8 @@ supported = [
 for item in supported:
     item.install()
 print("Installed Argos models:", ", ".join(f"{item.from_code}->{item.to_code}" for item in supported))
-'@ | & $pythonPath -c -
+'@
+& $pythonPath -c $argosSetupCode
 if ($LASTEXITCODE -ne 0) { throw "Could not install the German ↔ English Argos models." }
 
 Write-Host "Argos is ready. Launch the native shell with:"

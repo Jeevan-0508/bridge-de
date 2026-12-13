@@ -8,6 +8,7 @@ import { createAssistantPresentation } from "./assistant-presentation";
 import { captureNativeRegion, isNativeWindowsShell } from "./nativeCapture";
 import { recognizeGermanFile, recognizeGermanImage } from "./ocr";
 import { translateGermanToEnglish } from "./translation";
+import { listen } from "@tauri-apps/api/event";
 import { CaptureOverlay } from "./capture-overlay";
 import "./styles.css";
 import "./accessibility.css";
@@ -53,6 +54,21 @@ function ShellApp({ route }: { route: Route }) {
   useEffect(() => { document.documentElement.lang = lang; if (skipNextLangPersist.current) { skipNextLangPersist.current = false; return; } localStorage.setItem("bridge.lang", lang); }, [lang]);
   useEffect(() => { document.getElementById("main-content")?.focus(); }, [route]);
   useEffect(() => { localStorage.setItem("bridge.checklist", JSON.stringify(checklist)); }, [checklist]);
+  useEffect(() => {
+    if (!isNativeWindowsShell()) return;
+    let unlisten: (() => void) | undefined;
+    void listen("navigate-settings", () => { window.location.hash = "settings"; }).then((dispose) => { unlisten = dispose; });
+    return () => { unlisten?.(); };
+  }, []);
+  useEffect(() => {
+    if (!isNativeWindowsShell()) return;
+    let unlisten: (() => void) | undefined;
+    void listen("global-capture-request", () => {
+      if (window.location.hash !== "#understand") window.location.hash = "understand";
+      window.setTimeout(() => window.dispatchEvent(new Event("bridge-de-global-capture")), 250);
+    }).then((dispose) => { unlisten = dispose; });
+    return () => { unlisten?.(); };
+  }, []);
   useEffect(() => { const up = () => setOnline(true); const down = () => setOnline(false); window.addEventListener("online", up); window.addEventListener("offline", down); const isWebDeployment = window.location.hostname !== "tauri.localhost" && (window.location.protocol === "http:" || window.location.protocol === "https:"); if ("serviceWorker" in navigator && isWebDeployment) navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => undefined); return () => { window.removeEventListener("online", up); window.removeEventListener("offline", down); }; }, []);
   const copy = (text: string) => navigator.clipboard?.writeText(text).catch(() => undefined);
   const addChecklist = (item: ChecklistItem) => setChecklist((current) => current.some((existing) => existing.title === item.title) ? current : [...current, item]);
@@ -219,6 +235,12 @@ function Understand({ copy, addChecklist }: { copy: (text: string) => void; addC
       setCaptureMessage(errorText(error));
     }
   };
+  useEffect(() => {
+    if (!isNativeWindowsShell()) return;
+    const onGlobalCapture = () => { void capture(); };
+    window.addEventListener("bridge-de-global-capture", onGlobalCapture);
+    return () => window.removeEventListener("bridge-de-global-capture", onGlobalCapture);
+  }, []);
   const handleFile = (file: File | undefined) => {
     if (file) void runLocalOcr(file.name, file);
   };
