@@ -1,7 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde::{Deserialize, Serialize};
-use std::io::Write;
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::{Mutex, OnceLock};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -321,46 +323,84 @@ fn request_settings(app: &AppHandle) {
 }
 
 #[cfg(windows)]
+struct ArgosWorker {
+    _child: Child,
+    stdin: ChildStdin,
+    stdout: BufReader<ChildStdout>,
+}
+
+#[cfg(windows)]
+static ARGOS_WORKER: OnceLock<Mutex<Option<ArgosWorker>>> = OnceLock::new();
+
+#[cfg(windows)]
 fn translate_text_windows(request: TranslationRequest) -> Result<String, String> {
     const ARGOS_SCRIPT: &str = include_str!("translation/argos_translate.py");
-    let python = resolve_argos_python();
-    let mut child = std::process::Command::new(python)
-        .args([
-            "-c",
-            ARGOS_SCRIPT,
-            request.source_language.as_str(),
-            request.target_language.as_str(),
-        ])
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
-        .map_err(|error| format!("Local Argos provider is not configured: {error}"))?;
+    let worker_lock = ARGOS_WORKER.get_or_init(|| Mutex::new(None));
+    let mut worker = worker_lock
+        .lock()
+        .map_err(|_| "The local translator lock is unavailable.".to_string())?;
 
-    child
-        .stdin
-        .take()
-        .ok_or_else(|| "Could not open the local translation input.".to_string())?
-        .write_all(request.text.as_bytes())
-        .map_err(|error| format!("Could not send text to the local translator: {error}"))?;
-
-    let output = child
-        .wait_with_output()
-        .map_err(|error| format!("The local translator did not finish: {error}"))?;
-    if !output.status.success() {
-        let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        return Err(if detail.is_empty() {
-            "The local Argos provider returned an error.".to_string()
-        } else {
-            format!("The local Argos provider returned an error: {detail}")
+    if worker.is_none() {
+        let python = resolve_argos_python();
+        let mut child = Command::new(python)
+            .args(["-u", "-c", ARGOS_SCRIPT])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|error| format!("Local Argos provider is not configured: {error}"))?;
+        let stdin = child
+            .stdin
+            .take()
+            .ok_or_else(|| "Could not open the local translation input.".to_string())?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| "Could not open the local translation output.".to_string())?;
+        *worker = Some(ArgosWorker {
+            _child: child,
+            stdin,
+            stdout: BufReader::new(stdout),
         });
     }
 
-    let translated = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let translator = worker.as_mut().expect("Argos worker initialized");
+    let request_json = serde_json::json!({
+        "text": request.text,
+        "source_language": request.source_language,
+        "target_language": request.target_language,
+    });
+    writeln!(translator.stdin, "{request_json}")
+        .map_err(|error| format!("Could not send text to the local translator: {error}"))?;
+    translator
+        .stdin
+        .flush()
+        .map_err(|error| format!("Could not flush the local translator input: {error}"))?;
+
+    let mut response_line = String::new();
+    translator
+        .stdout
+        .read_line(&mut response_line)
+        .map_err(|error| format!("The local translator did not respond: {error}"))?;
+    let response: serde_json::Value = serde_json::from_str(&response_line)
+        .map_err(|error| format!("The local translator returned invalid data: {error}"))?;
+    if response.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
+        let detail = response
+            .get("error")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("The local Argos provider returned an error.");
+        return Err(format!("The local Argos provider returned an error: {detail}"));
+    }
+
+    let translated = response
+        .get("text")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .trim();
     if translated.is_empty() {
         Err("The local Argos provider returned no translation.".to_string())
     } else {
-        Ok(translated)
+        Ok(translated.to_string())
     }
 }
 
